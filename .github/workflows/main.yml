@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,7 +24,11 @@ jobs:
       - name: Build
         run: gradle assembleDebug --no-daemon
         working-directory: ${{ env.PROJ }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: ${{ env.PROJ }}/app/build/outputs/apk/debug/*.apk
+      - name: Publish APK to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME="${{ github.event.repository.name }}.apk"
+          cp ${{ env.PROJ }}/app/build/outputs/apk/debug/*.apk "$NAME"
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest "$NAME" --title "Latest build #${{ github.run_number }}" --notes "Built from ${{ github.sha }}"
